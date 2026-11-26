@@ -49,14 +49,15 @@
     </div>
 @endif
 
-{# Indicateurs clés #}
-<section class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicateurs clés">
+{# Soldes : disponible, bloqué, total #}
+<div class="mt-8">@include("partials.balances", {"balances": balances, "show_usd": show_usd})</div>
+
+{# Indicateurs du mois #}
+<section class="mt-4 grid gap-4 sm:grid-cols-3" aria-label="Indicateurs du mois">
     @if(show_usd)
-        <pb-kpi label="Solde total" :value="kpi.balance" :sub="'≈ ' + kpi.balance_usd" icon="wallet" tone="neutral" :negative="kpi.balance_negative" />
         <pb-kpi :label="'Revenus · ' + month_label" :value="kpi.income" :sub="'≈ ' + kpi.income_usd" icon="arrow-down" tone="income" :change="kpi.income_change" />
         <pb-kpi :label="'Dépenses · ' + month_label" :value="kpi.expense" :sub="'≈ ' + kpi.expense_usd" icon="arrow-up" tone="expense" :change="kpi.expense_change" :change_good_when_up="False" />
     @else
-        <pb-kpi label="Solde total" :value="kpi.balance" icon="wallet" tone="neutral" :negative="kpi.balance_negative" />
         <pb-kpi :label="'Revenus · ' + month_label" :value="kpi.income" icon="arrow-down" tone="income" :change="kpi.income_change" />
         <pb-kpi :label="'Dépenses · ' + month_label" :value="kpi.expense" icon="arrow-up" tone="expense" :change="kpi.expense_change" :change_good_when_up="False" />
     @endif
@@ -172,7 +173,7 @@
             @for(account in accounts)
                 <li class="flex items-center gap-3 py-3">
                     <span @class("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold", "bg-sky-50 text-sky-700"=account.is_usd, "bg-emerald-50 text-emerald-700"=not account.is_usd)>{{ account.currency }}</span>
-                    <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ account.name }}</p><p class="text-xs text-slate-500">{{ account.type }}</p></div>
+                    <div class="min-w-0 flex-1"><p class="flex items-center gap-1.5 truncate text-sm font-semibold">{{ account.name }}@if(account.is_locked)<span title="Compte bloqué" class="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"><pb-icon name="lock" class="h-3 w-3" />Bloqué</span>@endif</p><p class="text-xs text-slate-500">{{ account.type }}</p></div>
                     <div class="text-right">
                         <p @class("tabular text-sm font-bold", "text-rose-600"=account.is_negative)>{{ account.balance }}</p>
                         @if(account.is_usd)<p class="tabular text-xs text-slate-500">≈ {{ account.balance_cdf }}</p>@endif

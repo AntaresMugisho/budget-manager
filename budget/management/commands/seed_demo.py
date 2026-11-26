@@ -59,6 +59,10 @@ class Command(BaseCommand):
             user=user, name="Banque Equity", type=Account.Type.BANK, currency="USD", initial_balance=850
         )
 
+        savings = Account.objects.create(
+            user=user, name="Épargne bloquée", type=Account.Type.SAVINGS, initial_balance=1_500_000, is_locked=True
+        )
+
         expense_cats = {
             name: Category.objects.create(user=user, name=name, kind=Kind.EXPENSE, color=color)
             for name, color, _ in EXPENSES
@@ -83,6 +87,7 @@ class Command(BaseCommand):
             last_day = min(today, add_months(month, 1) - timedelta(days=1))
             add(Kind.INCOME, mpesa, salary, random.randint(1_550, 1_700) * 1000, month, "Salaire mensuel")
             add(Kind.INCOME, bank, side, random.choice([250, 300, 400]), month + timedelta(days=10), "Consultance")
+            add(Kind.INCOME, savings, side, 200_000, month + timedelta(days=1), "Épargne mensuelle")
             add(Kind.INCOME, cash, side, random.randint(550, 750) * 1000, month + timedelta(days=14), "Prestation")
             for name, _, monthly in EXPENSES:
                 parts = 1 if name in ("Loyer", "Scolarité", "Électricité & eau") else random.randint(3, 7)

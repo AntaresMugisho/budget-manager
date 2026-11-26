@@ -79,11 +79,14 @@
             var box = document.getElementById("conversion");
             var value = document.getElementById("conversion-value");
             var fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+            var originalAccount = @if(is_edit)"{{ original_account }}"@else""@endif;
+            var originalKind = "{{ original_kind }}";
 
             // N'affiche que les catégories du type choisi
             function filterCategories() {
                 var kind = form.querySelector("[name=kind]:checked");
                 kind = kind ? kind.value : "expense";
+                filterAccounts(kind);
                 Array.prototype.forEach.call(category.options, function (opt) {
                     if (!opt.value) return;
                     var match = meta.categories[opt.value] === kind;
@@ -94,8 +97,25 @@
                 if (selected && selected.disabled) category.value = "";
             }
 
+            // Un compte bloqué ne peut recevoir que des entrées : masqué pour une dépense
+            function filterAccounts(kind) {
+                Array.prototype.forEach.call(account.options, function (opt) {
+                    if (!opt.value) return;
+                    var info = meta.accounts[opt.value];
+                    var allowed = !(info && info.locked && kind === "expense");
+                    // Sur une modification, le compte d'origine reste choisissable
+                    if (opt.value === originalAccount && kind === originalKind) allowed = true;
+                    opt.hidden = !allowed;
+                    opt.disabled = !allowed;
+                });
+                var selected = account.options[account.selectedIndex];
+                if (selected && selected.disabled) account.value = "";
+                updateConversion();
+            }
+
             function updateConversion() {
-                var isUsd = meta.accounts[account.value] === "USD";
+                var info = meta.accounts[account.value];
+                var isUsd = !!info && info.currency === "USD";
                 box.classList.toggle("hidden", !isUsd);
                 var n = parseFloat(amount.value || "0") || 0;
                 value.textContent = fmt.format(n * rate) + " FC";

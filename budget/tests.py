@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from decimal import Decimal
 
@@ -133,3 +134,63 @@ class BudgetAppTests(TestCase):
         response = self.client.get(reverse("transaction_list"), {"q": "gambela"})
         self.assertContains(response, "Marché Gambela")
         self.assertNotContains(response, "Taxi")
+
+
+class LockedAccountTests(BudgetAppTests):
+    def setUp(self):
+        super().setUp()
+        self.locked = Account.objects.create(user=self.user, name="Épargne", initial_balance=500_000, is_locked=True)
+
+    def test_locked_account_refuses_expense(self):
+        response = self.post_tx(account=self.locked.id)
+        self.assertContains(response, "Ce compte est bloqué")
+        self.assertFalse(Transaction.objects.exists())
+
+    def test_locked_account_accepts_income(self):
+        self.post_tx(kind=Kind.INCOME, category=self.salary.id, account=self.locked.id, amount="100000")
+        self.assertEqual(self.locked.balance, Decimal("600000"))
+
+    def test_account_form_sets_locked(self):
+        self.client.post(
+            reverse("account_edit", args=[self.cdf.id]),
+            {"name": "Caisse", "type": "cash", "currency": "CDF", "initial_balance": "100000",
+             "is_locked": "on", "is_active": "on"},
+        )
+        self.cdf.refresh_from_db()
+        self.assertTrue(self.cdf.is_locked)
+
+    def test_dashboard_shows_three_balances(self):
+        response = self.client.get(reverse("dashboard"))
+        # Disponible : 100 000 + 100 $ × 2 800 = 380 000 ; bloqué : 500 000 ; total : 880 000
+        self.assertContains(response, "Solde disponible")
+        self.assertContains(response, "380\u202f000\u00a0FC")
+        self.assertContains(response, "500\u202f000\u00a0FC")
+        self.assertContains(response, "880\u202f000\u00a0FC")
+
+
+class PagesRenderTests(TestCase):
+    """PyBlade affiche ses erreurs de gabarit dans une page 200 : on vérifie le contenu, pas seulement le statut."""
+
+    def test_all_pages_render_without_template_errors(self):
+        from django.core.management import call_command
+
+        call_command("seed_demo", stdout=open(os.devnull, "w"))
+        user = get_user_model().objects.get(username="demo")
+        self.client.force_login(user)
+        tx = Transaction.objects.filter(user=user).first()
+        account = Account.objects.filter(user=user, is_locked=True).first()
+        category = Category.objects.filter(user=user).first()
+        budget = Budget.objects.filter(user=user).first()
+        urls = [
+            "/", "/transactions/", "/transactions/nouvelle/", f"/transactions/{tx.id}/modifier/",
+            "/comptes/", "/comptes/nouveau/", f"/comptes/{account.id}/modifier/", f"/comptes/{account.id}/supprimer/",
+            "/categories/", f"/categories/{category.id}/modifier/", "/budgets/", f"/budgets/{budget.id}/modifier/",
+            "/parametres/",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                body = response.content.decode()
+                self.assertEqual(response.status_code, 200)
+                for marker in ("TemplateRenderError", "@if", "@for", "@class", "<pb-", "{{"):
+                    self.assertNotIn(marker, body)

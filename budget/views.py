@@ -150,12 +150,13 @@ def account_rows(user, settings, include_inactive=False):
     accounts = Account.objects.filter(user=user).annotate(tx_count=Count("transactions"))
     if not include_inactive:
         accounts = accounts.filter(is_active=True)
-    rows, total = [], Decimal(0)
+    rows = []
+    totals = {"available": Decimal(0), "locked": Decimal(0)}
     for account in accounts:
         balance = account.balance
         balance_cdf = settings.to_cdf(balance, account.currency)
         if account.is_active:
-            total += balance_cdf
+            totals["locked" if account.is_locked else "available"] += balance_cdf
         rows.append(
             {
                 "id": account.id,
@@ -164,6 +165,7 @@ def account_rows(user, settings, include_inactive=False):
                 "currency": account.currency,
                 "is_usd": account.currency == Currency.USD,
                 "is_active": account.is_active,
+                "is_locked": account.is_locked,
                 "initial": money(account.initial_balance, account.currency),
                 "balance": money(balance, account.currency),
                 "balance_cdf": money(balance_cdf, "CDF"),
@@ -174,7 +176,20 @@ def account_rows(user, settings, include_inactive=False):
                 "transactions_url": f"{reverse('transaction_list')}?compte={account.id}",
             }
         )
-    return rows, total
+    totals["total"] = totals["available"] + totals["locked"]
+    return rows, totals
+
+
+def balance_blocks(settings, totals):
+    """Les trois soldes affichés côte à côte : disponible, bloqué, total (comptes actifs, en CDF)."""
+    return {
+        key: {
+            "value": money(amount, "CDF"),
+            "usd": money(settings.to_usd(amount), "USD"),
+            "negative": amount < 0,
+        }
+        for key, amount in totals.items()
+    }
 
 
 def selected_month(request):
@@ -199,7 +214,7 @@ def dashboard(request):
     prev_income, prev_expense = month_totals(user, previous_month)
     net = income - expense
 
-    accounts, total_balance = account_rows(user, settings)
+    accounts, balance_totals = account_rows(user, settings)
     budgets, planned_total, budget_spent = budget_rows(user, settings, month)
 
     # Revenus et dépenses sur les 12 derniers mois
@@ -269,9 +284,6 @@ def dashboard(request):
         "show_usd": settings.show_usd,
         "rate": money(settings.usd_rate, "CDF", 2),
         "kpi": {
-            "balance": money(total_balance, "CDF"),
-            "balance_usd": money(settings.to_usd(total_balance), "USD"),
-            "balance_negative": total_balance < 0,
             "income": money(income, "CDF"),
             "income_usd": money(settings.to_usd(income), "USD"),
             "income_change": variation(income, prev_income),
@@ -289,6 +301,8 @@ def dashboard(request):
             "budget_over": budget_ratio >= 100,
             "has_budget": planned_total > 0,
         },
+        "balances": balance_blocks(settings, balance_totals),
+        "has_locked": any(row["is_locked"] for row in accounts),
         "accounts": accounts,
         "budgets": budgets,
         "category_rows": category_rows,
@@ -386,6 +400,8 @@ def transaction_form_page(request, form, title, instance=None):
             "form": form,
             "is_edit": instance is not None,
             "current_kind": form["kind"].value() or Kind.EXPENSE,
+            "original_account": str(instance.account_id) if instance else "",
+            "original_kind": instance.kind if instance else "",
             "rate": money(settings.usd_rate, "CDF", 2),
             "rate_raw": float(settings.usd_rate),
             "frozen_rate": money(instance.exchange_rate, "CDF", 2) if instance else "",
@@ -394,7 +410,10 @@ def transaction_form_page(request, form, title, instance=None):
             "meta_json": json_script(
                 {
                     "categories": {str(c.id): c.kind for c in Category.objects.filter(user=user)},
-                    "accounts": {str(a.id): a.currency for a in Account.objects.filter(user=user)},
+                    "accounts": {
+                        str(a.id): {"currency": a.currency, "locked": a.is_locked}
+                        for a in Account.objects.filter(user=user)
+                    },
                 },
                 "form-meta",
             ),
@@ -487,15 +506,14 @@ def transaction_delete(request, pk):
 @login_required
 def account_list(request):
     settings = UserSettings.for_user(request.user)
-    rows, total = account_rows(request.user, settings, include_inactive=True)
+    rows, totals = account_rows(request.user, settings, include_inactive=True)
     return page(
         request,
         "budget/accounts.html",
         {
             "page_title": "Comptes",
             "rows": rows,
-            "total": money(total, "CDF"),
-            "total_usd": money(settings.to_usd(total), "USD"),
+            "balances": balance_blocks(settings, totals),
             "rate": money(settings.usd_rate, "CDF", 2),
         },
     )

@@ -71,7 +71,7 @@ class UserScopedForm(StyledFormMixin, forms.ModelForm):
 class AccountForm(UserScopedForm):
     class Meta:
         model = Account
-        fields = ["name", "type", "currency", "initial_balance", "is_active"]
+        fields = ["name", "type", "currency", "initial_balance", "is_locked", "is_active"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "ex. : M-Pesa, Caisse maison, Equity BCDC"}),
             "initial_balance": forms.NumberInput(attrs={"step": "0.01"}),
@@ -146,10 +146,19 @@ class TransactionForm(UserScopedForm):
 
     def clean(self):
         cleaned = super().clean()
-        kind, category = cleaned.get("kind"), cleaned.get("category")
+        kind, category, account = cleaned.get("kind"), cleaned.get("category"), cleaned.get("account")
         if kind and category and category.kind != kind:
             label = "revenu" if kind == Kind.INCOME else "dépense"
             self.add_error("category", f"Choisissez une catégorie de {label}.")
+        if kind == Kind.EXPENSE and account and account.is_locked:
+            # Une dépense déjà enregistrée sur ce compte avant son blocage reste modifiable telle quelle.
+            unchanged = (
+                self.instance.pk
+                and self.instance.account_id == account.id
+                and self.instance.kind == Kind.EXPENSE
+            )
+            if not unchanged:
+                self.add_error("account", "Ce compte est bloqué : il ne peut recevoir que des entrées.")
         return cleaned
 
 

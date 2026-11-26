@@ -1,0 +1,26 @@
+<section class="grid gap-4 lg:grid-cols-[1.6fr_1fr_1fr]" aria-label="Soldes des comptes">
+    {# Solde disponible : celui qui compte au quotidien, mis en avant #}
+    <div class="relative overflow-hidden rounded-2xl bg-brand-900 p-6 text-emerald-50 shadow-lg shadow-brand-900/20">
+        <p class="flex items-center gap-2 text-sm font-semibold text-emerald-200/90"><pb-icon name="wallet" class="h-4 w-4" /> Solde disponible</p>
+        <p @class("tabular mt-3 text-4xl font-extrabold tracking-tight", "text-rose-300"=balances.available.negative)>{{ balances.available.value }}</p>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-emerald-200/80">
+            @if(show_usd)<span class="tabular">≈ {{ balances.available.usd }}</span>@endif
+            <span>Comptes non bloqués</span>
+        </div>
+        <div aria-hidden="true" class="absolute -top-10 -right-10 h-36 w-36 rounded-full border-[18px] border-white/[.05]"></div>
+    </div>
+
+    {# Comptes bloqués #}
+    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
+        <p class="flex items-center gap-2 text-sm font-semibold text-amber-800"><pb-icon name="lock" class="h-4 w-4" /> Comptes bloqués</p>
+        <p @class("tabular mt-3 text-2xl font-extrabold tracking-tight", "text-rose-600"=balances.locked.negative)>{{ balances.locked.value }}</p>
+        <p class="mt-2 text-xs text-amber-800/80">@if(show_usd)<span class="tabular">≈ {{ balances.locked.usd }}</span> · @endif Entrées seulement</p>
+    </div>
+
+    {# Total de tous les comptes #}
+    <div class="card p-6">
+        <p class="flex items-center gap-2 text-sm font-semibold text-slate-500"><pb-icon name="dashboard" class="h-4 w-4" /> Total des comptes</p>
+        <p @class("tabular mt-3 text-2xl font-extrabold tracking-tight", "text-rose-600"=balances.total.negative)>{{ balances.total.value }}</p>
+        <p class="mt-2 text-xs text-slate-500">@if(show_usd)<span class="tabular">≈ {{ balances.total.usd }}</span> · @endif Disponible + bloqué</p>
+    </div>
+</section>

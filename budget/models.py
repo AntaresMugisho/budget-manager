@@ -70,6 +70,12 @@ class Account(models.Model):
     type = models.CharField("Type", max_length=20, choices=Type.choices, default=Type.CASH)
     currency = models.CharField("Devise", max_length=3, choices=Currency.choices, default=Currency.CDF)
     initial_balance = models.DecimalField("Solde initial", max_digits=16, decimal_places=2, default=0)
+    is_locked = models.BooleanField(
+        "Compte bloqué",
+        default=False,
+        help_text="Un compte bloqué (épargne, dépôt à terme…) peut recevoir des entrées, "
+        "mais ne peut pas servir à payer une dépense.",
+    )
     is_active = models.BooleanField("Actif", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
